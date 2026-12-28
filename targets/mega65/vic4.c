@@ -1622,7 +1622,13 @@ static XEMU_INLINE void vic4_render_char_raster ( void )
 			}
 			// Background and foreground colors
 			//const Uint8 char_fgcolor = color_data & 0xF;	// FIXME: remove this! commented out since "&0xF" causes problems, replaced any char_fgcolor refs later with color_data refs
-			const Uint16 char_id = REG_EBM ? (char_value & 0x3f) : char_value & 0x1fff; // up to 8192 characters (13-bit)
+			Uint16 char_id = REG_EBM ? (char_value & 0x3f) : char_value & 0x1fff; // up to 8192 characters (13-bit)
+			// CHARY16 with full-colour characters: on the second (odd) raster line of a character row the next
+			// glyph is fetched, so two consecutive glyphs are interlaced into an 8x16 (FCM) or 16x16 (NCM) one.
+			// mega65-core viciv.vhdl FetchCharHighByte (#902): only with 16-bit characters, for every glyph with
+			// FCLRLO, for those above 255 with FCLRHI (GOTOX tokens were handled above)
+			if (XEMU_UNLIKELY(chary16 && (ycounter & 1) && REG_16BITCHARSET && ((REG_FCLRHI && (char_value & 0x1F00)) || REG_FCLRLO)))
+				char_id = (char_id + 1) & 0x1fff;
 			const Uint8 char_bgcolor = REG_EBM ? vic_registers[0x21 + ((char_value >> 6) & 3)] : REG_SCREEN_COLOR;
 			// FIXME: the commented line below seems not to work in a way as MEGA65 does, there is some disturbance in the force even on the MEGA65 it seems [?]
 			//        This change seems to fix MegaPoly intro to allow it to work on Xemu as well. Suggested by Mirage_BD (the author of MegaPoly)
